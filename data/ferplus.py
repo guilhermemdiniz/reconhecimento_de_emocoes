@@ -25,6 +25,7 @@ def build_transforms(img_size=config.IMG_SIZE, train=True):
         return transforms.Compose([
             transforms.Grayscale(num_output_channels=1),
             transforms.Resize((img_size, img_size)),
+            transforms.ColorJitter(brightness=0.2, contrast=0.2), # Simula diferentes iluminações
             transforms.RandomHorizontalFlip(),
             transforms.RandomRotation(10),
             transforms.RandomAffine(degrees=0, translate=(0.1, 0.1)),
