@@ -56,7 +56,7 @@ class AnyNet(nn.Module):
     """CNN parametrizavel no estilo AnyNet/RegNet."""
 
     def __init__(self, stem_channels, depths, widths, group_width=8,
-                 bot_mul=1.0, num_classes=8, in_channels=1):
+                 bot_mul=1.0, num_classes=8, in_channels=1, dropout_rate=0.0):
         super().__init__()
         assert len(depths) == len(widths), "depths e widths precisam ter o mesmo tamanho"
         self.hparams = dict(stem_channels=stem_channels, depths=list(depths),
@@ -88,8 +88,11 @@ class AnyNet(nn.Module):
         self.head = nn.Sequential(
             nn.AdaptiveAvgPool2d(1),
             nn.Flatten(),
-            nn.Linear(prev, num_classes))
-
+            # Se for > 0, aplica dropout. Se for 0, usa Identity (não faz nada)
+            nn.Dropout(p=dropout_rate) if dropout_rate > 0 else nn.Identity(),
+            nn.Linear(widths[-1], num_classes) # Verifica se 'widths[-1]' é o in_features correto da sua rede
+        )
+        
     def forward(self, x):
         return self.head(self.body(self.stem(x)))
 

@@ -11,11 +11,25 @@ import os
 import argparse
 import torch
 from torch import nn
+import torch.nn.functional as F
 
 import config
 from models.anynet import AnyNet
 from data.ferplus import get_dataloaders
 
+class FocalLoss(nn.Module):
+    def __init__(self, weight=None, gamma=2.0, label_smoothing=0.0):
+        super().__init__()
+        self.weight = weight
+        self.gamma = gamma
+        self.label_smoothing = label_smoothing
+
+    def forward(self, inputs, targets):
+        ce_loss = F.cross_entropy(inputs, targets, weight=self.weight,
+                                  label_smoothing=self.label_smoothing, reduction='none')
+        pt = torch.exp(-ce_loss)
+        focal_loss = ((1 - pt) ** self.gamma) * ce_loss
+        return focal_loss.mean()
 
 def evaluate(model, loader, device, criterion):
     model.eval()
@@ -33,13 +47,19 @@ def evaluate(model, loader, device, criterion):
 def train_model(model, train_loader, val_loader, class_weights, *,
                 epochs=40, lr=1e-3, weight_decay=5e-4, optimizer_name="adamw",
                 label_smoothing=0.1, device=None, wandb_run=None, trial=None,
-                ckpt_path=None):
+                ckpt_path=None, use_focal_loss=False):
     """Treina o modelo e retorna a melhor acuracia de validacao."""
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
+    
+    # Escolhe entre Focal Loss e Cross Entropy
+    if use_focal_loss:
+        criterion = FocalLoss(weight=class_weights.to(device), 
+                              label_smoothing=label_smoothing)
+    else:
+        criterion = nn.CrossEntropyLoss(weight=class_weights.to(device),
+                                        label_smoothing=label_smoothing)
 
-    criterion = nn.CrossEntropyLoss(weight=class_weights.to(device),
-                                    label_smoothing=label_smoothing)
     if optimizer_name == "sgd":
         opt = torch.optim.SGD(model.parameters(), lr=lr, momentum=0.9,
                               weight_decay=weight_decay, nesterov=True)
@@ -100,6 +120,9 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--img_size", type=int, default=config.IMG_SIZE)
     ap.add_argument("--no_wandb", action="store_true")
+    ap.add_argument("--dropout", type=float, default=0.0, help="Taxa de dropout na head")
+    ap.add_argument("--focal_loss", action="store_true", help="Ativa a Focal Loss")
+    
     args = ap.parse_args()
 
     train_loader, val_loader, classes, class_weights = get_dataloaders(
@@ -114,7 +137,8 @@ def main():
         group_width=16, 
         bot_mul=1.0,
         num_classes=len(classes), 
-        in_channels=1
+        in_channels=1,
+        dropout_rate=args.dropout
     )
     model.classes = classes
     print(f"parametros: {model.num_params():,}")
@@ -133,7 +157,8 @@ def main():
         weight_decay=2.72e-05,        # 'weight_decay' do JSON
         optimizer_name="adamw",       # 'optimizer' do JSON
         wandb_run=wandb_run,
-        ckpt_path=ckpt
+        ckpt_path=ckpt,
+        use_focal_loss=args.focal_loss
     )
     print(f"melhor val_acc: {best:.4f}  ->  {ckpt}")
     if wandb_run:

@@ -1,22 +1,24 @@
 {
-  "value": 0.6915757066890568,
+  "value": 0.707808564231738,
   "params": {
-    "n_stages": 3,
-    "stem_channels": 16,
+    "n_stages": 4,
+    "stem_channels": 24,
     "w0": 32,
-    "wmult": 1.906602462224149,
-    "depth_0": 2,
+    "wmult": 2.340170133587494,
+    "depth_0": 1,
     "depth_1": 3,
-    "depth_2": 2,
+    "depth_2": 3,
+    "depth_3": 1,
     "group_width": 16,
     "bot_mul": 1.0,
-    "lr": 0.002961284736258771,
-    "weight_decay": 2.7203042310527935e-05,
+    "lr": 0.0038536600261193073,
+    "weight_decay": 0.00024647541746921465,
     "optimizer": "adamw"
   },
   "widths": [
     32,
-    64,
-    120
+    72,
+    176,
+    408
   ]
 }
