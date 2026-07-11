@@ -58,3 +58,5 @@ kaggle.json
 # Optional local outputs
 outputs/
 runs/
+
+script.py

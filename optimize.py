@@ -101,7 +101,7 @@ def main():
     study = optuna.create_study(
         direction="maximize",
         sampler=optuna.samplers.TPESampler(seed=42),
-        pruner=optuna.pruners.MedianPruner(n_warmup_steps=3),
+        pruner=optuna.pruners.MedianPruner(n_warmup_steps=7),
         study_name="anynet-ferplus",
         storage=f"sqlite:///{os.path.join(config.CKPT_DIR, 'optuna.db')}",
         load_if_exists=True)
