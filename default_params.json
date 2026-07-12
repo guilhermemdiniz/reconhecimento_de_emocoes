@@ -1,0 +1,24 @@
+{
+  "value": 0.707808564231738,
+  "params": {
+    "n_stages": 4,
+    "stem_channels": 24,
+    "w0": 32,
+    "wmult": 2.340170133587494,
+    "depth_0": 1,
+    "depth_1": 3,
+    "depth_2": 3,
+    "depth_3": 1,
+    "group_width": 16,
+    "bot_mul": 1.0,
+    "lr": 0.0038536600261193073,
+    "weight_decay": 0.00024647541746921465,
+    "optimizer": "adamw"
+  },
+  "widths": [
+    32,
+    72,
+    176,
+    408
+  ]
+}

@@ -8,6 +8,7 @@ A funcao train_model() e reutilizada pelo optimize.py (Optuna), por isso ela
 aceita um trial opcional para reportar metricas intermediarias / pruning.
 """
 import os
+import json
 import argparse
 import torch
 from torch import nn
@@ -129,33 +130,61 @@ def main():
         args.data_dir, img_size=args.img_size, batch_size=args.batch_size)
     print("classes:", classes)
 
-    # arquitetura inicial razoavel (substitua pelos melhores params do Optuna)
+    # --- LÓGICA DE CARREGAMENTO DE PARÂMETROS ---
+    best_params_path = os.path.join(config.CKPT_DIR, "best_params.json")
+    default_params_path = "default_params.json"
+    
+    if os.path.exists(best_params_path):
+        print(f"[*] Carregando parametros otimizados de: {best_params_path}")
+        with open(best_params_path, 'r') as f:
+            params = json.load(f)
+    elif os.path.exists(default_params_path):
+        print(f"[*] best_params.json nao encontrado. Carregando padroes de: {default_params_path}")
+        with open(default_params_path, 'r') as f:
+            params = json.load(f)
+    else:
+        raise FileNotFoundError(f"Nenhum arquivo de parametros encontrado! Crie {default_params_path} ou rode a otimizacao.")
+
+    # Extrai parametros de arquitetura (usando valores padrão de fallback por segurança)
+    stem_channels = params.get("stem_channels", 16)
+    depths = [params.get("depth_0", 2), params.get("depth_1", 3), params.get("depth_2", 2)]
+    widths = [params.get("width_1", 32), params.get("width_2", 64), params.get("width_3", 120)]
+    group_width = params.get("group_width", 16)
+    bot_mul = params.get("bot_mul", 1.0)
+
+    # Extrai parametros de treinamento
+    opt_lr = params.get("lr", args.lr)
+    opt_weight_decay = params.get("weight_decay", 2.72e-05)
+    opt_optimizer = params.get("optimizer", "adamw")
+
     model = AnyNet(
-        stem_channels=16, 
-        depths=[2, 3, 2],         # depth_0, depth_1, depth_2
-        widths=[32, 64, 120],     # A lista "widths" do final do JSON
-        group_width=16, 
-        bot_mul=1.0,
+        stem_channels=stem_channels, 
+        depths=depths,
+        widths=widths,
+        group_width=group_width, 
+        bot_mul=bot_mul,
         num_classes=len(classes), 
         in_channels=1,
         dropout_rate=args.dropout
     )
     model.classes = classes
-    print(f"parametros: {model.num_params():,}")
+    print(f"parametros da rede: {model.num_params():,}")
 
     wandb_run = None
     if not args.no_wandb:
         import wandb
         wandb_run = wandb.init(project=config.WANDB_PROJECT, config=vars(args))
+        # Loga também os hiperparâmetros carregados do JSON para facilitar rastreio
+        wandb.config.update(params)
         wandb_run.watch(model, log="all", log_freq=200)
 
     ckpt = os.path.join(config.CKPT_DIR, "anynet_ferplus.pt")
     best = train_model(
         model, train_loader, val_loader, class_weights,
         epochs=args.epochs, 
-        lr=0.00296,                   # 'lr' do JSON
-        weight_decay=2.72e-05,        # 'weight_decay' do JSON
-        optimizer_name="adamw",       # 'optimizer' do JSON
+        lr=opt_lr,
+        weight_decay=opt_weight_decay,
+        optimizer_name=opt_optimizer,
         wandb_run=wandb_run,
         ckpt_path=ckpt,
         use_focal_loss=args.focal_loss
